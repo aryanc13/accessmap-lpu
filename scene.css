@@ -26,7 +26,7 @@
 .map-modes button[aria-pressed=true] {background:var(--green-deep);color:#fff;}
 .scene-mode {
   min-height:410px;
-  background:radial-gradient(ellipse at 57% 13%,#244e41 0%,#102d28 48%,#081d19 100%);
+  background:#292639;
   touch-action:none;
   cursor:grab;
 }

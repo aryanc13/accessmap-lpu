@@ -5,7 +5,7 @@ const CampusScene = (() => {
   const geography=typeof CampusData==='undefined' ? require('./campus-data.js') : CampusData;
   const home = { x:geography.width/2, y:geography.height/2, yaw:.71, pitch:.85, distance:1260, offset:4 };
   const ground = (x,y,above=0) => [x,y,above];
-  const palette = ['#49695e','#527568','#3e675b','#647b72','#52736d','#466c66'];
+  const roofs = ['#bb917e','#beaa9b','#aaa0b9','#c9b999','#9faea0','#b57c77'];
   const frameBounds=geography.boundaries.flat().reduce((bounds,[x,y])=>{
     const dx=x-home.x,dy=y-home.y;
     const along=dx*Math.sin(home.yaw)+dy*Math.cos(home.yaw);
@@ -84,6 +84,55 @@ const CampusScene = (() => {
     return p*p*(3-2*p);
   }
 
+  function createCover(layout) {
+    // Rotate the mapped footprints to fit the horizontal cover plate.
+    const angle=.79;
+    const compression=.47;
+    const turn=([x,y])=>[x*Math.cos(angle)+y*Math.sin(angle),-x*Math.sin(angle)+y*Math.cos(angle)];
+    const boundary=layout.boundaries.map(points=>points.map(turn));
+    const grounds=layout.land.map(({kind,points})=>({kind,points:points.map(turn)}));
+    const roads=layout.streets.map(({kind,points})=>({kind,points:points.map(turn)}));
+    const buildings=layout.buildings.map(({points,height})=>({points:points.map(turn),height}));
+    const [minX,minY,maxX,maxY]=boundary.flat().reduce(([left,top,right,bottom],[x,y])=>[
+      Math.min(left,x),Math.min(top,y),Math.max(right,x),Math.max(bottom,y)
+    ],[Infinity,Infinity,-Infinity,-Infinity]);
+    buildings.sort((a,b)=>a.points[0][1]-b.points[0][1]);
+
+    return (context,width,height) => {
+      const scale=Math.min((width-34)/(maxX-minX),(height-20)/((maxY-minY)*compression));
+      if(scale<=0) return;
+      const centerX=(minX+maxX)/2, centerY=(minY+maxY)/2;
+      const drawShape=(points,fill,stroke,lineWidth,raise=0,closed=true) => {
+        context.beginPath();
+        points.forEach(([x,y],index)=>{
+          const u=width*.5+(x-centerX)*scale;
+          const v=height*.52+(y-centerY)*scale*compression-raise*scale;
+          if(index) context.lineTo(u,v);
+          else context.moveTo(u,v);
+        });
+        if(closed) context.closePath();
+        if(fill) { context.fillStyle=fill; context.fill(); }
+        context.strokeStyle=stroke;
+        context.lineWidth=lineWidth;
+        context.stroke();
+      };
+      context.clearRect(0,0,width,height);
+      context.fillStyle='#9d7885';
+      for(let x=5;x<width;x+=12) for(let y=6;y<height;y+=12) context.fillRect(x,y,1,1);
+      boundary.forEach(points=>drawShape(points,'#62434f','#d9a992',1));
+      grounds.forEach(({kind,points})=>drawShape(points,kind==='water'?'#80a298':'#786754','#b28d77',.5));
+      roads.forEach(({kind,points})=>{
+        const color=kind==='highway'?'#f0be91':kind==='road'?'#c78f79':'#99717c';
+        drawShape(points,null,color,kind==='highway'?1.6:.55,0,false);
+      });
+      buildings.forEach(({points,height},index)=>{
+        const rise=Math.min(18,height)*.55;
+        drawShape(points,'#473140','#473140',.5,rise-4);
+        drawShape(points,index%7===0?'#edbd9b':roofs[index%roofs.length],'#593d51',.5,rise);
+      });
+    };
+  }
+
   function createScene(layout) {
     const {boundaries,land,buildings,streets,rail,segments,segmentPin} = layout;
     const blocks = buildings.map(({points,height},index) => {
@@ -127,17 +176,18 @@ const CampusScene = (() => {
 
       context.lineCap='round'; context.lineJoin='round';
       for (let coord=-360; coord<=1250; coord+=63) {
-        worldLine([[coord,-390,-12],[coord,1090,-12]],'#527b7030',.65);
-        worldLine([[-390,coord,-12],[1090,coord,-12]],'#527b7030',.65);
+        worldLine([[coord,-390,-12],[coord,1090,-12]],'#66587060',.6);
+        worldLine([[-390,coord,-12],[1090,coord,-12]],'#66587060',.6);
       }
-      surfaces.forEach(points => poly(points.map(project),'#23483d','#76af92',1.3));
-      landscape.forEach(({kind,points})=>poly(points.map(project),kind==='water'?'#255359':kind==='pitch'?'#387858':'#2b5647','#659473',.55));
+      surfaces.forEach(points => poly(points.map(([x,y])=>mapPoint(x,y,-8)),'#181622','#67596c',1));
+      surfaces.forEach(points => poly(points.map(project),'#383a46','#a093a1',1.1));
+      landscape.forEach(({kind,points})=>poly(points.map(project),kind==='water'?'#425e6c':kind==='pitch'?'#65705b':'#535f53','#879184',.6));
       for (const {kind,points} of dimStreets) {
-        if(kind==='highway') {worldLine(points,'#19352c',6);worldLine(points,'#c3a978',2.2);}
-        else if(kind==='road') worldLine(points,'#719585',1.6);
-        else worldLine(points,'#8ab7a1',.8);
+        if(kind==='highway') {worldLine(points,'#201d2b',6);worldLine(points,'#daa077',2.35);}
+        else if(kind==='road') worldLine(points,'#928b9b',1.55);
+        else worldLine(points,'#8d8591',.7);
       }
-      rail.forEach(points=>worldLine(points.map(([x,y])=>ground(x,y,1)),'#c1b5a88c',1,[4,4]));
+      rail.forEach(points=>worldLine(points.map(([x,y])=>ground(x,y,1)),'#b795b2',1,[3,4]));
 
       const faces = [];
       function addFace(points,fill,stroke) {
@@ -153,21 +203,21 @@ const CampusScene = (() => {
           const next=(edge+1)%upper.length;
           const a=upper[edge], b=upper[next], c=lower[next];
           if ((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>=0) continue;
-          addFace([a,b,c,lower[edge]],edge%2===0?'#2b5147':'#345d52','#193c32');
+          addFace([a,b,c,lower[edge]],edge%2===0?'#63536b':'#766275','#41394e');
         }
-        addFace(upper,palette[block.index%palette.length],'#a2bdb0');
+        addFace(upper,roofs[block.index%roofs.length],'#e6cbbb');
       });
       faces.sort((a,b) => b.depth-a.depth).forEach(face => {
         poly(face.points,face.fill,face.stroke,.52);
       });
 
       const previous=pointsUntil(state.previousTrack??makeTrack(state.previous),1);
-      if(previous.length>1) worldLine(previous.map(([x,y])=>ground(x,y,3.4)),'#c9b5f1',2.9,[5,6]);
+      if(previous.length>1) worldLine(previous.map(([x,y])=>ground(x,y,3.4)),'#ebc6f2',3,[4,5]);
       for (const hazard of state.hazards) {
         const edgeLine=segmentIndex.get(hazard.segment);
         if (!edgeLine) continue;
         const blocked=hazard.severity==='blocking';
-        worldLine(edgeLine.points,blocked ? '#fb8a63':'#e5b65c',hazard.simulated ? 5 : 2.65,[5,6]);
+        worldLine(edgeLine.points,blocked ? '#ff9b87':'#e5b65c',hazard.simulated ? 5 : 2.65,[5,6]);
         if (hazard.simulated) {
           const [x,y]=segmentPin(edgeLine.edge);
           const makeRing=radius=>Array.from({length:43},(_,i) => { const theta=i/42*Math.PI*2; return ground(x+Math.cos(theta)*radius,y+Math.sin(theta)*radius,2); });
@@ -177,7 +227,6 @@ const CampusScene = (() => {
               if(state.impact<delay) continue;
               const spread=(state.impact-delay)/(1-delay);
               context.globalAlpha=(1-spread)*.9;
-              context.shadowColor='#ff956e'; context.shadowBlur=13;
               poly(makeRing(16+spread*103).map(project),spread<.2?'#ff876c22':null,'#ffad83',2.1);
             }
             context.restore();
@@ -190,19 +239,12 @@ const CampusScene = (() => {
       const tracePoints=pointsUntil(state.track??makeTrack(state.route),reveal).map(([x,y])=>ground(x,y,3.4));
       if(tracePoints.length>1) {
         const drawnPath=tracePoints.map(project);
-        context.save();
-        context.shadowColor='#8ff2d5cc'; context.shadowBlur=16;
-        line(drawnPath,'#68b6a2',7.2);
-        context.restore();
-        line(drawnPath,'#142f2e',6.2);
-        line(drawnPath,'#bdffe7',3.8);
+        line(drawnPath,'#211e2b',7.3);
+        line(drawnPath,'#ffe084',4.2);
         if(reveal<1) {
           const tip=drawnPath.at(-1);
-          context.save();
-          context.shadowColor='#8ff2d5'; context.shadowBlur=15;
-          ellipse(tip,9,'#adffe84d','#baffeb');
-          ellipse(tip,4,'#ecfff8');
-          context.restore();
+          ellipse(tip,8,'#241e35','#ffe084');
+          ellipse(tip,4,'#ffe084');
         }
       }
       if (state.traveller && state.track) {
@@ -210,7 +252,7 @@ const CampusScene = (() => {
         for (const piece of state.track.pieces) {
           if (elapsed<=piece.start) break;
           const end=elapsed>=piece.end ? piece.to : [state.traveller.x,state.traveller.y];
-          worldLine([piece.from,end].map(([x,y])=>ground(x,y,3.4)),'#78d5aa',4);
+          worldLine([piece.from,end].map(([x,y])=>ground(x,y,3.4)),'#fff1bc',4);
         }
       }
       if (state.track) {
@@ -222,28 +264,28 @@ const CampusScene = (() => {
           if (position.scale<.47) continue;
           const theta=Math.atan2(span.y-position.y,span.x-position.x);
           const arrow=(len,direction) => ({x:position.x+Math.cos(theta+direction)*len,y:position.y+Math.sin(theta+direction)*len});
-          line([arrow(5,2.5),arrow(3,0),arrow(5,-2.5)],'#285039',1.5);
+          line([arrow(5,2.5),arrow(3,0),arrow(5,-2.5)],'#493223',1.5);
         }
       }
       if (state.traveller) {
         const {x,y} = state.traveller;
         const anchor=mapPoint(x,y,5), dot=mapPoint(x,y,25);
-        line([anchor,dot],'#e8ffcb',1.8);
-        ellipse(anchor,5.5,'#c4f39a65','#c4f39a');
-        ellipse(dot,14,'#e2ffb935','#c4f39a85');
-        ellipse(dot,9.5,'#efffd9','#1c503b');
-        ellipse({x:dot.x+1.4,y:dot.y-4.4},1.4,'#1c503b');
+        line([anchor,dot],'#ffe084',1.8);
+        ellipse(anchor,5.5,'#fff0ad65','#ffe084');
+        ellipse(dot,14,'#dfbe8535','#ffe08485');
+        ellipse(dot,9.5,'#ffedab','#382237');
+        ellipse({x:dot.x+1.4,y:dot.y-4.4},1.4,'#382237');
         context.beginPath();
         context.arc(dot.x-1.5,dot.y+2.1,3.6,0,Math.PI*1.6);
-        context.strokeStyle='#1c503b'; context.lineWidth=1.25; context.stroke();
-        line([{x:dot.x+.7,y:dot.y-2},{x:dot.x+.2,y:dot.y+.8},{x:dot.x+3.5,y:dot.y+.8},{x:dot.x+4.8,y:dot.y+3.5}],'#1c503b',1.25);
+        context.strokeStyle='#382237'; context.lineWidth=1.25; context.stroke();
+        line([{x:dot.x+.7,y:dot.y-2},{x:dot.x+.2,y:dot.y+.8},{x:dot.x+3.5,y:dot.y+.8},{x:dot.x+4.8,y:dot.y+3.5}],'#382237',1.25);
       }
       return mapPoint;
     }
     return {draw};
   }
 
-  return {home,clamp,ease,projection,makeTrack,pointOnTrack,pointsUntil,createScene};
+  return {home,clamp,ease,projection,makeTrack,pointOnTrack,pointsUntil,createScene,createCover};
 })();
 
 if (typeof module !== 'undefined') module.exports=CampusScene;

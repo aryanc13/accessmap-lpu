@@ -52,7 +52,6 @@
 .slope-profile[open] strong::before {transform:rotate(90deg);}
 #profile-context {color:var(--muted);font-size:12px;margin:7px 0 2px;}
 .slope-profile {padding-block:9px;}
-.scene-mode {background:radial-gradient(ellipse at 49% 43%,#1c3f39 0%,#12292b 52%,#0b171d 100%);}
 .scene-mode .scene-hint {background:#12272c;border-color:#416465;}
 .scene-mode .scene-hint:hover {background:#1d3a3d;}
 .scene-mode .simulation-trigger[data-active=true] {background:#ffbb9f;color:#482517;border-color:#ffd6c0;}
@@ -106,7 +105,6 @@
   --soft:#1e353b;
   --lime:#baf4dc;
 }
-:root:not([data-theme=light]) body {background:radial-gradient(ellipse at 62% 4%,#183039 0%,transparent 58%);}
 :root:not([data-theme=light]) .topbar {background:#0f1b22;border-color:#263d45;}
 :root:not([data-theme=light]) .eyebrow {color:#add7d0;}
 :root:not([data-theme=light]) .section-icon {color:#aaf0d7;}

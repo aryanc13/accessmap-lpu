@@ -100,7 +100,7 @@ const markerButtons = new Map();
 
 document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
 function applyTheme(theme) {
-  const light=theme==='light';
+  const light=theme!=='dark';
   document.documentElement.dataset.theme=light?'light':'dark';
   const control=$('#theme-switch');
   const label=light?'Switch to dark theme':'Switch to light theme';
@@ -114,7 +114,7 @@ $('#theme-switch').addEventListener('click',()=>{
   persist({...data,prefs:{...data.prefs,theme}});
   applyTheme(theme);
 });
-$('#campus-span').innerHTML=`<span></span> ${(CampusData.campusSpan/1000).toFixed(2)} km north to south`;
+$('#campus-span').textContent=`${(CampusData.campusSpan/1000).toFixed(2)} km north to south`;
 const placeOptions = routablePlaces.map(id => `<option value="${id}">${escapeHTML(nodes[id].name)}</option>`).join('');
 $('#start').innerHTML = $('#end').innerHTML = placeOptions;
 const sortedSegments = [...segments].sort((a,b) => a.name.localeCompare(b.name));
@@ -484,6 +484,20 @@ function saveTrip() {
 }
 
 const scene = CampusScene.createScene({...CampusData,segmentPin});
+const coverCanvas = $('#campus-illustration');
+const coverContext = coverCanvas.getContext('2d');
+if (coverContext) {
+  const drawCover=CampusScene.createCover(CampusData);
+  new ResizeObserver(() => {
+    const {clientWidth:width,clientHeight:height}=coverCanvas;
+    if (!width || !height) return;
+    const ratio=Math.min(devicePixelRatio || 1,2);
+    coverCanvas.width=Math.round(width*ratio);
+    coverCanvas.height=Math.round(height*ratio);
+    coverContext.setTransform(ratio,0,0,ratio,0,0);
+    drawCover(coverContext,width,height);
+  }).observe(coverCanvas);
+}
 
 function activeCamera(traveller, width) {
   if (!traveller || !flight.follow || flight.manualCamera || reducedMotion.matches) return camera;
@@ -525,13 +539,13 @@ function polygon(points,fill,stroke) {
 }
 
 function mapLabel(text,x,y,size=15,quiet=false) {
-  context.font = `${quiet ? 640 : 750} ${size}px 'Segoe UI', sans-serif`;
+  context.font = `${quiet ? 600 : 700} ${size}px 'IBM Plex Sans', 'Segoe UI', sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.lineWidth = quiet ? 3 : 5;
-  context.strokeStyle = '#f3f5e9';
+  context.strokeStyle = '#f4ecdf';
   context.strokeText(text,x,y);
-  context.fillStyle = quiet ? '#586b52' : '#244b3c';
+  context.fillStyle = quiet ? '#5b4e58' : '#423149';
   context.fillText(text,x,y);
 }
 
@@ -544,18 +558,18 @@ function paintMap(width,height,traveller,reveal=1,impact=null) {
   const scale=Math.min((width-36)/mapWidth,(height-35)/mapHeight)*zoom.value;
   mapTransform={scale,x:width/2-mapWidth/2*scale+zoom.x,y:height/2-mapHeight/2*scale+zoom.y};
   context.setTransform(ratio,0,0,ratio,0,0);
-  context.fillStyle='#edf0e6'; context.fillRect(0,0,width,height);
+  context.fillStyle='#f4ecdf'; context.fillRect(0,0,width,height);
   context.translate(mapTransform.x,mapTransform.y); context.scale(scale,scale);
   context.lineJoin='round'; context.lineCap='round';
-  for (const area of boundaries) polygon(area,'#e0ebd9','#6d967c');
-  for (const {kind,points} of land) polygon(points,kind==='water'?'#cadfe1':kind==='pitch'?'#b5d9b0':'#d2e5c8','#b2c8aa');
+  for (const area of boundaries) polygon(area,'#e7ded0','#91827f');
+  for (const {kind,points} of land) polygon(points,kind==='water'?'#b9cbd0':kind==='pitch'?'#bfc7a9':'#d0d1b9','#979884');
   for (const {kind,points} of streets) {
-    if(kind==='highway') { path(points,'#ae9b68',3.5/scale); path(points,'#ffe9ad',2.1/scale); }
-    else if(kind==='road') { path(points,'#a1b9a7',1.8/scale); path(points,'#f8faf2',.9/scale); }
-    else path(points,'#719c83',.85/scale);
+    if(kind==='highway') { path(points,'#b78462',3.5/scale); path(points,'#f5dcb0',2.1/scale); }
+    else if(kind==='road') { path(points,'#a4958e',1.8/scale); path(points,'#fff6e8',.9/scale); }
+    else path(points,'#897480',.85/scale);
   }
-  for (const points of rail) path(points,'#847e77',1.8,[5,4]);
-  for (const shape of buildings) polygon(shape.points,'#b8cbbd','#869d8d');
+  for (const points of rail) path(points,'#8a7382',1.8,[5,4]);
+  for (const shape of buildings) polygon(shape.points,'#c7aba8','#9f848c');
 
   const hazardEdges=new Map();
   for (const hazard of mapHazards()) if(!hazardEdges.has(hazard.segment)||hazard.severity==='blocking') hazardEdges.set(hazard.segment,hazard.severity);
@@ -563,10 +577,10 @@ function paintMap(width,height,traveller,reveal=1,impact=null) {
   if(previous.length>1) path(previous,'#785997',2.6/scale,[4/scale,5/scale]);
   hazardEdges.forEach((severity,id)=>{
     const edge=segmentById[id];
-    if(edge) path(edge.points,severity==='blocking'?'#ad532f':'#9a732a',2.9/scale,[4/scale,4/scale]);
+    if(edge) path(edge.points,severity==='blocking'?'#a9352b':'#89601b',2.9/scale,[4/scale,4/scale]);
   });
   const traced=CampusScene.pointsUntil(flight.track,reveal);
-  if(traced.length>1) { path(traced,'#f8fff7',7.4/scale); path(traced,'#207b66',4.1/scale); }
+  if(traced.length>1) { path(traced,'#fff9e9',7.4/scale); path(traced,'#772e50',4.1/scale); }
   if(impact!=null && simulation) {
     const [x,y]=segmentPin(segmentById[simulation.hazard.segment]);
     context.save();
@@ -578,12 +592,12 @@ function paintMap(width,height,traveller,reveal=1,impact=null) {
   if(reveal<1 && traced.length) {
     const [x,y]=traced.at(-1);
     context.beginPath(); context.arc(x,y,5.5/scale,0,Math.PI*2);
-    context.fillStyle='#167257'; context.fill();
+    context.fillStyle='#772e50'; context.fill();
   }
   if(traveller) {
     context.beginPath(); context.arc(traveller.x,traveller.y,7/scale,0,Math.PI*2);
-    context.fillStyle='#d9efaa'; context.fill();
-    context.strokeStyle='#124a38'; context.lineWidth=2.4/scale; context.stroke();
+    context.fillStyle='#ffe084'; context.fill();
+    context.strokeStyle='#47263d'; context.lineWidth=2.4/scale; context.stroke();
   }
   for(const {text,point:[x,y]} of labels) mapLabel(text,x,y,9.5/scale,true);
   const scaleMetres=[1000,500,250,100,50,25].find(value=>value/metresPerUnit*scale<=115)||25;

@@ -182,7 +182,6 @@
   --shadow:0 12px 32px #040b0836;
 }
 
-:root:not([data-theme=light]) body {background:radial-gradient(ellipse at 64% 5%,#1e372b 0%,transparent 55%);}
 :root:not([data-theme=light]) .topbar {background:#111e1a;border-bottom:1px solid #33493e;}
 :root:not([data-theme=light]) .eyebrow {color:#b9d9c5;}
 :root:not([data-theme=light]) :focus-visible {outline-color:#c9f894;}

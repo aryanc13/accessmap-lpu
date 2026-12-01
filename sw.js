@@ -1,7 +1,11 @@
 'use strict';
 
-const cacheName = 'accessmap-lpu-shell-v7';
-const appFiles = ['./index.html','./styles.css','./scene.css','./atlas.css','./experience.css','./campus-data.js','./routing.js','./qr.js','./scene.js','./app.js'];
+const cacheName = 'accessmap-lpu-shell-v8';
+const appFiles = [
+  './index.html','./styles.css','./scene.css','./atlas.css','./experience.css','./field-guide.css',
+  './campus-data.js','./routing.js','./qr.js','./scene.js','./app.js',
+  './fonts/instrument-serif.woff2','./fonts/ibm-plex-sans.woff2'
+];
 
 self.addEventListener('install',event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(appFiles)).then(() => self.skipWaiting()));
