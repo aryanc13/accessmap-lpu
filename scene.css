@@ -1,0 +1,198 @@
+.map-top-actions,.map-modes {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.map-modes {
+  gap:2px;
+  background:#eef3ee;
+  padding:3px;
+  border:1px solid #dce8dd;
+  border-radius:10px;
+}
+
+.map-modes button {
+  min-width:42px;
+  min-height:37px;
+  border:0;
+  border-radius:7px;
+  color:var(--green);
+  background:transparent;
+  font-size:13px;
+  font-weight:750;
+}
+
+.map-modes button[aria-pressed=true] {background:var(--green-deep);color:#fff;}
+.scene-mode {
+  min-height:410px;
+  background:radial-gradient(ellipse at 57% 13%,#244e41 0%,#102d28 48%,#081d19 100%);
+  touch-action:none;
+  cursor:grab;
+}
+
+.scene-mode.is-orbiting {cursor:grabbing;}
+.scene-mode .north {display:none;}
+.scene-mode:has(.map-detail:not([hidden])) {cursor:auto;}
+.scene-mode .map-controls {border-color:#547567;background:#132f28;}
+.scene-mode .map-controls button {color:#e8f5e9;}
+.scene-mode .map-controls button+button {border-color:#456658;}
+.scene-mode .map-controls button:hover,.scene-hint:hover {background:#285043;}
+.scene-mode :focus-visible {outline-color:#c9f894;}
+.scene-mode .map-detail :focus-visible {outline-color:#347e5b;}
+
+.scene-actions {
+  position:absolute;
+  z-index:4;
+  top:13px;
+  left:13px;
+  right:66px;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  pointer-events:none;
+}
+
+.scene-actions button {pointer-events:auto;}
+.scene-hint {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:43px;
+  padding:6px 10px;
+  background:#132f28;
+  color:#e2f1e8;
+  border:1px solid #547567;
+  border-radius:9px;
+  font-size:13px;
+  font-weight:650;
+}
+
+.scene-hint .icon {width:16px;height:16px;}
+.simulation-trigger[data-active=true] {background:#ffc9ad;border-color:#ffd8bf;color:#582719;}
+.simulation-trigger[data-active=true]:hover {background:#ffdbc8;}
+.scene-mode .map-marker>span {
+  width:24px;
+  height:24px;
+  background:#224c3f;
+  color:#eff8ef;
+  border:1px solid #94bca7;
+  box-shadow:0 4px 10px #06130dc9;
+}
+
+.scene-mode .map-marker .icon {width:13px;height:13px;}
+.scene-mode .map-marker.route-marker {z-index:2;}
+.scene-mode .map-marker.route-marker>span {
+  width:33px;
+  height:33px;
+  border:2px solid #d9f8b4;
+  color:#163d2d;
+  background:#c9f894;
+}
+
+.scene-mode .map-marker.route-marker .icon {width:17px;height:17px;}
+.scene-mode .map-marker.hazard-marker>span {
+  width:27px;
+  height:27px;
+  color:#4c231b;
+  border-color:#ffd3b9;
+  background:#ffb994;
+}
+
+.scene-mode .map-marker.simulated-marker {z-index:2;}
+.scene-mode .map-marker.simulated-marker>span {
+  width:32px;
+  height:32px;
+  color:#461e18;
+  background:#ff9b7a;
+  box-shadow:0 0 0 5px #ffa07c57,0 3px 12px #21100d90;
+}
+
+.scene-mode .map-marker>small {
+  position:absolute;
+  top:calc(50% + 14px);
+  left:50%;
+  transform:translateX(-50%);
+  pointer-events:none;
+  border-radius:5px;
+  padding:2px 5px;
+  font-weight:650;
+  font-size:11px;
+  color:#edf7ee;
+  background:#102d25;
+  border:1px solid #709784;
+  white-space:nowrap;
+}
+
+.scene-mode .map-marker.route-marker>small {
+  top:calc(50% + 17px);
+  background:#1b4534;
+  border-color:#a5d98f;
+}
+
+.scene-mode .map-marker:hover,.scene-mode .map-marker:focus-visible {z-index:3;}
+.flight-controls {
+  padding:12px 16px;
+  display:grid;
+  grid-template-columns:minmax(80px,1fr) auto;
+  align-items:center;
+  gap:12px;
+  border-bottom:1px solid var(--line);
+}
+
+.flight-play {
+  min-width:152px;
+  background:#c9f894;
+  color:#133b2e;
+  box-shadow:0 2px 8px #102b2259;
+}
+.flight-play:not(:disabled):hover {background:#e3ffbd;}
+.flight-progress {display:grid;gap:2px;min-width:0;}
+.flight-progress>div {
+  display:flex;
+  min-width:0;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:5px;
+  font-size:12px;
+}
+
+.flight-progress strong {text-overflow:ellipsis;overflow:hidden;white-space:nowrap;}
+#flight-distance {white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums;}
+#flight-seek {width:100%;margin:0;height:23px;accent-color:var(--green);}
+#flight-follow[aria-pressed=true] {background:var(--soft);border-color:#b3cdbb;}
+.old-line {border-color:#785997;border-top-style:dashed;}
+.simulation {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;
+  gap:12px;
+  padding:16px 20px;
+  margin-top:18px;
+  border-color:#e7dfd2;
+  background:#fffcf7;
+}
+
+.simulation p {color:var(--muted);font-size:14px;margin-top:3px;}
+.jump-to-scene {display:none;}
+
+@media(max-width:760px) {
+  .scene-mode {min-height:345px;touch-action:pan-y;}
+  .workspace .map-panel {scroll-margin-top:10px;}
+  .jump-to-scene {display:inline-flex;margin-top:7px;}
+  .map-top-actions {gap:5px;}
+  .map-modes button {min-height:35px;min-width:32px;padding:4px;}
+  .flight-controls {padding:9px 11px;gap:7px;}
+  .flight-play {min-width:0;padding-inline:8px;font-size:12px;}
+  .flight-play .icon {width:13px;height:13px;}
+  .scene-actions {gap:4px;}
+  .scene-hint {padding-inline:7px;font-size:12px;}
+  .simulation {grid-template-columns:auto 1fr;padding:12px;}
+}
+
+@media(max-width:385px) {
+  .map-top-actions .map-alert-button>.icon {display:none;}
+  .map-top-actions .map-alert-button {padding-inline:4px;}
+  .flight-play .icon {display:none;}
+}

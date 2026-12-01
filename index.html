@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#123f35">
+  <meta name="description" content="Explore Lovely Professional University on a geographically anchored 3D map and preview mapped campus routes.">
+  <title>AccessMap LPU | Campus accessibility</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="scene.css">
+  <link rel="stylesheet" href="atlas.css">
+  <link rel="stylesheet" href="experience.css">
+  <script defer src="campus-data.js"></script>
+  <script defer src="routing.js"></script>
+  <script defer src="qr.js"></script>
+  <script defer src="scene.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <div class="header-inner">
+      <a class="brand" href="#map"><span class="brand-icon" data-icon="access"></span><span>AccessMap <b>LPU</b></span></a>
+      <nav aria-label="Primary navigation">
+        <a class="nav-link" data-view="map" href="#map"><span data-icon="map"></span><span>Campus map</span></a>
+        <a class="nav-link" data-view="hazards" href="#hazards"><span data-icon="warning"></span><span>Hazards</span></a>
+        <a class="nav-link" data-view="saved" href="#saved"><span data-icon="bookmark"></span><span>Saved routes</span></a>
+        <button class="nav-link report-mobile" type="button" data-report aria-label="Report a hazard"><span data-icon="plus"></span><span>Report</span></button>
+      </nav>
+      <div class="header-actions"><button class="icon-button theme-switch" id="theme-switch" type="button" aria-label="Switch to light theme" title="Switch to light theme"><span data-icon="sun"></span></button><button class="button report-main" data-report><span data-icon="plus"></span> Report a hazard</button></div>
+    </div>
+  </header>
+
+  <main id="main" class="shell" tabindex="-1">
+    <section id="map-view" aria-labelledby="map-title">
+      <div class="page-heading">
+        <div><p class="eyebrow"><span data-icon="pin"></span> LOVELY PROFESSIONAL UNIVERSITY</p>
+          <h1 id="map-title">Campus navigation</h1>
+          <p class="subtitle">Plan a route across LPU and preview it on the 3D campus map.</p><button type="button" class="quiet-button jump-to-scene" id="jump-to-scene"><span data-icon="orbit"></span> Explore the map</button></div>
+        <div class="heading-actions"><div class="prototype-tag" id="campus-span"><span></span> Campus overview</div><button id="run-guide" class="button guide-launch" type="button"><span data-icon="play"></span> Play guided demo</button></div>
+      </div>
+      <div id="marker-banner" class="marker-banner" hidden></div>
+      <div class="workspace">
+        <section class="panel planner" aria-labelledby="planner-title">
+          <div class="planner-heading"><span class="section-icon" data-icon="route"></span><h2 id="planner-title">Trip planner</h2></div>
+          <form id="route-form">
+            <div class="fields"><div class="input-stack">
+              <label class="route-field"><i class="start-dot"></i><span>Starting point<select name="start" id="start"></select></span><span class="select-chevron" data-icon="chevron"></span></label>
+              <label class="route-field"><i class="end-dot"></i><span>Destination<select name="end" id="end"></select></span><span class="select-chevron" data-icon="chevron"></span></label>
+            </div><button type="button" id="swap" class="icon-button swap" title="Swap start and destination" aria-label="Swap start and destination"><span data-icon="swap"></span></button></div>
+            <button class="button full find-route" type="submit"><span data-icon="route"></span> Find mapped route</button>
+            <details class="route-options"><summary>Route options</summary><label class="switch-row"><span class="setting-icon" data-icon="slope"></span><span><strong>Avoid recorded steep slopes</strong><small>Unmeasured sections can still appear</small></span><input type="checkbox" id="gentle"><span class="switch" aria-hidden="true"></span></label></details>
+          </form>
+          <div id="route-summary" class="route-summary"></div>
+          <div class="route-presets" aria-label="Example campus routes"><button type="button" data-campus-trip="gate/library">Gate to Library</button><button type="button" data-campus-trip="gate/block56">Gate to Block 56</button><button type="button" data-campus-trip="block34/library">Block 34 to Library</button></div>
+          <div class="planner-footer"><button id="open-marker" class="quiet-button" type="button"><span data-icon="qr"></span> Wayfinding markers</button><button id="open-settings" class="icon-button" title="Alert preferences" aria-label="Alert preferences"><span data-icon="settings"></span></button></div>
+        </section>
+
+        <section class="panel map-panel" id="campus-explorer" aria-labelledby="campus-map-title">
+          <div class="map-top"><div><h2 id="campus-map-title">Campus explorer</h2><p>OpenStreetMap geometry</p></div><div class="map-top-actions"><div class="map-modes" role="group" aria-label="Map view"><button type="button" data-map-mode="3d" aria-pressed="true">3D</button><button type="button" data-map-mode="2d" aria-pressed="false">2D</button></div><button id="open-map-hazards" class="map-alert-button" type="button"><span data-icon="warning"></span><span id="hazard-counter"></span></button><button class="icon-button immersive-toggle" type="button" id="immersive-view" aria-label="Open immersive view" title="Open immersive view"><span data-icon="expand"></span></button></div></div>
+          <div id="map-stage" class="map-stage scene-mode">
+            <canvas id="campus-map" aria-hidden="true"></canvas>
+            <div id="map-markers" class="map-markers" aria-label="Interactive map markers"></div>
+            <div class="scene-actions">
+              <button id="flight-play" class="button flight-play" type="button"><span data-icon="play"></span> Fly through route</button>
+              <button id="map-orbit" class="scene-hint" type="button" title="Rotate the campus view. Use arrow keys for more control." aria-label="Rotate campus view"><span data-icon="orbit"></span> Drag to orbit</button>
+              <button class="scene-hint simulation-trigger" id="simulate-block" type="button" aria-controls="simulation-result"><span data-icon="warning"></span><span id="simulate-label">Simulate closure</span></button>
+            </div>
+            <div class="map-controls" aria-label="Map controls"><button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in"><span data-icon="plus"></span></button><button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out"><span data-icon="minus"></span></button><button type="button" data-zoom="reset" title="Fit map" aria-label="Fit map"><span data-icon="target"></span></button></div>
+            <div class="north" aria-hidden="true"><span>N</span><b>▲</b></div>
+            <div id="map-scale" class="map-scale" hidden><span></span></div>
+            <div id="scene-comparison" class="scene-comparison" hidden></div>
+            <div id="map-detail" class="map-detail" hidden></div>
+          </div>
+          <section id="guide-panel" class="guide-panel" aria-label="Guided demo controls" hidden>
+            <div class="guide-copy" aria-live="polite"><p id="guide-count"></p><h3 id="guide-title"></h3><p id="guide-description"></p></div>
+            <div class="guide-action-row"><div id="guide-chapters" class="guide-chapters" aria-label="Demo chapters"><button type="button" data-guide-step="0">Campus</button><button type="button" data-guide-step="1">The trip</button><button type="button" data-guide-step="2">The detour</button></div><button type="button" class="button secondary" id="guide-toggle">Pause demo</button></div>
+            <div class="guide-timer" aria-hidden="true"><i></i></div>
+          </section>
+          <div class="flight-controls" aria-label="Route flythrough">
+            <div class="flight-progress"><div><strong id="flight-status">Ready to preview</strong><span id="flight-distance"></span></div><input id="flight-seek" type="range" min="0" max="1000" value="0" aria-label="Flythrough progress"></div>
+            <button id="flight-follow" class="icon-button" type="button" aria-pressed="true" aria-label="Follow with camera" title="Follow with camera"><span data-icon="video"></span></button>
+          </div>
+          <details id="slope-profile" class="slope-profile" hidden>
+            <summary class="profile-heading"><strong>Route segments and slopes</strong><span id="steepest-grade" class="grade-tag"></span></summary><p id="profile-context"></p>
+            <div id="profile-bars" class="profile-bars" role="group" aria-label="Jump to a segment of the route"></div>
+          </details>
+          <div class="map-legend" aria-label="Map legend"><span><i class="legend-line active-line"></i> Route preview</span><span><i class="legend-line path-line"></i> Mapped paths</span><span><i class="legend-line barrier-line"></i> Barrier</span><span id="old-route-legend" hidden><i class="legend-line old-line"></i> Previous route</span><a class="osm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+        </section>
+      </div>
+      <section class="panel simulation" id="simulation-result" aria-labelledby="simulation-title" hidden>
+        <span class="section-icon warn" data-icon="warning"></span>
+        <div><h2 id="simulation-title">Simulated route disruption</h2><p id="simulation-status"></p></div>
+      </section>
+      <section class="panel directions" aria-labelledby="directions-title"><div class="directions-heading"><span class="section-icon" data-icon="list"></span><div><h2 id="directions-title">Route directions</h2><p id="directions-caption"></p></div></div><div id="directions-list"></div></section>
+      <details class="panel map-sources" id="map-sources">
+        <summary>Map sources, landmark pins and verification</summary>
+        <p>The 2D and 3D views use the same coordinate-based map. Campus geometry and route lengths come from a 1 December 2026 OpenStreetMap extract. Dimensions describe the mapped campus boundary. Some landmarks are approximate reference pins and route endpoints use nearby mapped approaches. Building heights are estimated where measurements are missing.</p>
+        <p>Mapped roads and paths support route previews. Ramp gradients, curb heights, gate permissions and accessible entrances require field verification. Simulated closures are temporary.</p>
+        <ul class="map-references"><li><a class="text-link" href="https://www.openstreetmap.org/relation/21599790" target="_blank" rel="noopener">OpenStreetMap campus boundary</a></li><li><a class="text-link" href="https://neilkumar93600.github.io/my-project/Information-brochure-entry-exit-parking.pdf#page=43" target="_blank" rel="noopener">LPU Design Cell campus plans, pp. 43–46 (archived brochure)</a></li><li><a class="text-link" href="https://www.lpu.in/academics/libraries.php/" target="_blank" rel="noopener">LPU Central Library, Block 37</a></li><li><a class="text-link" href="https://iviewd.com/lpu/" target="_blank" rel="noopener">LPU’s 360° campus tour</a></li><li><button type="button" class="quiet-button" id="download-map-data">Download mapped geometry</button></li></ul>
+        <div id="landmark-index" class="landmark-index"></div>
+      </details>
+      <p class="footnote"><span data-icon="info"></span> Route previews follow mapped approaches. Check ramps, curbs, and gate access on campus before using a route.</p>
+    </section>
+    <section id="hazards-view" hidden aria-labelledby="hazards-title">
+      <div class="page-heading"><div><p class="eyebrow"><span data-icon="warning"></span> CAMPUS ACCESSIBILITY</p><h1 id="hazards-title">Campus hazards</h1><p class="subtitle">Review barriers and see how they affect step-free paths.</p></div><button class="button" data-report><span data-icon="plus"></span> Report a hazard</button></div>
+      <div id="hazard-filters" class="filter-row" aria-label="Filter hazards"><button data-filter="all" aria-pressed="true">All hazards</button><button data-filter="blocking" aria-pressed="false">Blocking</button><button data-filter="caution" aria-pressed="false">Caution</button><button data-filter="mine" aria-pressed="false">My reports</button></div>
+      <div id="hazards-list" class="card-grid"></div><p class="footnote"><span data-icon="info"></span> Reports added here stay in this browser. This demo does not send reports to LPU.</p>
+    </section>
+    <section id="saved-view" hidden aria-labelledby="saved-title">
+      <div class="page-heading"><div><p class="eyebrow"><span data-icon="bookmark"></span> YOUR ROUTES</p><h1 id="saved-title">Saved routes</h1><p class="subtitle">Reopen a trip and recalculate it with the current demo hazards.</p></div><a class="button" href="#map"><span data-icon="route"></span> Plan a route</a></div>
+      <div id="saved-list" class="card-grid"></div>
+    </section>
+    <footer class="footer"><span>AccessMap LPU</span><span id="connection-status">Campus accessibility prototype</span></footer>
+  </main>
+
+  <dialog id="explorer-dialog" class="explorer-dialog" aria-label="Immersive campus explorer"></dialog>
+
+  <dialog id="report-dialog" aria-labelledby="report-title">
+    <form id="report-form">
+      <div class="dialog-heading"><span class="section-icon warn" data-icon="warning"></span><div><h2 id="report-title">Report a hazard</h2><p>Help identify an accessibility barrier on a path.</p></div><button type="button" class="icon-button" data-close aria-label="Close report"><span data-icon="close"></span></button></div>
+      <div class="dialog-fields">
+        <label>Path segment<select name="segment" required></select></label>
+        <label>Hazard type<select name="type" required><option value="blocked">Blocked path</option><option value="step">Step or curb</option><option value="steep">Steep ramp</option><option value="surface">Slippery or uneven surface</option><option value="other">Other barrier</option></select></label>
+        <label>Route impact<select name="severity" required><option value="blocking">Blocks step-free access</option><option value="caution">Passable with caution</option></select></label>
+        <label><span>Notes <span class="optional">(optional)</span></span><textarea name="note" rows="2" maxlength="240" placeholder="Describe what someone will encounter"></textarea></label>
+        <label><span>Photo <span class="optional">(optional)</span></span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <div class="geo-row"><button type="button" id="add-location" class="quiet-button"><span data-icon="target"></span> Attach device location</button><span id="geo-status" role="status"></span></div>
+        <p class="field-hint">The report, photo and location stay on this device.</p><p id="report-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions"><button class="button secondary" type="button" data-close>Cancel</button><button class="button" id="report-submit" type="submit">Save report</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="marker-dialog" aria-labelledby="marker-title">
+    <div class="dialog-heading"><span class="section-icon" data-icon="qr"></span><div><h2 id="marker-title">Wayfinding markers</h2><p>Use a demo marker to set your starting point.</p></div><button type="button" class="icon-button" data-close aria-label="Close markers"><span data-icon="close"></span></button></div>
+    <form id="marker-form" class="dialog-fields"><label>Marker code<input name="code" spellcheck="false" autocapitalize="characters" placeholder="For example, LPU-34" required></label><button class="button full" type="submit">Use marker code</button><p id="marker-error" class="form-error" role="alert" hidden></p></form>
+    <div id="marker-list" class="marker-list"></div>
+    <div id="qr-preview" class="qr-preview" hidden><canvas id="qr-canvas" aria-hidden="true"></canvas><a id="qr-link" class="text-link" href="#map">Open marker link</a></div>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-heading"><span class="section-icon" data-icon="settings"></span><div><h2 id="settings-title">Alert preferences</h2><p>Choose extra cues when a route avoids a barrier.</p></div><button type="button" class="icon-button" data-close aria-label="Close preferences"><span data-icon="close"></span></button></div>
+    <div class="dialog-fields"><label class="preference"><input type="checkbox" id="audio-pref"> Play an audio cue</label><label class="preference"><input type="checkbox" id="haptic-pref"> Vibrate when supported</label><button type="button" id="test-alert" class="button secondary">Test alert</button></div>
+  </dialog>
+
+  <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" aria-hidden="true" hidden></div>
+</body>
+</html>
