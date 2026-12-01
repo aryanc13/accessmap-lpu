@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#123f35">
-  <meta name="description" content="Explore Lovely Professional University on a geographically anchored 3D map and preview mapped campus routes.">
+  <meta name="description" content="Preview wheelchair routes across Lovely Professional University, inspect step-free access and report barriers.">
   <title>AccessMap LPU | Campus accessibility</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="scene.css">
@@ -23,11 +23,11 @@
       <a class="brand" href="#map"><span class="brand-icon" data-icon="access"></span><span>AccessMap <b>LPU</b></span></a>
       <nav aria-label="Primary navigation">
         <a class="nav-link" data-view="map" href="#map"><span data-icon="map"></span><span>Campus map</span></a>
-        <a class="nav-link" data-view="hazards" href="#hazards"><span data-icon="warning"></span><span>Hazards</span></a>
+        <a class="nav-link" data-view="hazards" href="#hazards"><span data-icon="warning"></span><span>Barriers</span></a>
         <a class="nav-link" data-view="saved" href="#saved"><span data-icon="bookmark"></span><span>Saved routes</span></a>
-        <button class="nav-link report-mobile" type="button" data-report aria-label="Report a hazard"><span data-icon="plus"></span><span>Report</span></button>
+        <button class="nav-link report-mobile" type="button" data-report aria-label="Report a barrier"><span data-icon="plus"></span><span>Report</span></button>
       </nav>
-      <div class="header-actions"><button class="icon-button theme-switch" id="theme-switch" type="button" aria-label="Switch to light theme" title="Switch to light theme"><span data-icon="sun"></span></button><button class="button report-main" data-report><span data-icon="plus"></span> Report a hazard</button></div>
+      <div class="header-actions"><button class="icon-button theme-switch" id="theme-switch" type="button" aria-label="Switch to light theme" title="Switch to light theme"><span data-icon="sun"></span></button><button class="button report-main" data-report><span data-icon="plus"></span> Report a barrier</button></div>
     </div>
   </header>
 
@@ -35,21 +35,22 @@
     <section id="map-view" aria-labelledby="map-title">
       <div class="page-heading">
         <div><p class="eyebrow"><span data-icon="pin"></span> LOVELY PROFESSIONAL UNIVERSITY</p>
-          <h1 id="map-title">Campus navigation</h1>
-          <p class="subtitle">Plan a route across LPU and preview it on the 3D campus map.</p><button type="button" class="quiet-button jump-to-scene" id="jump-to-scene"><span data-icon="orbit"></span> Explore the map</button></div>
-        <div class="heading-actions"><div class="prototype-tag" id="campus-span"><span></span> Campus overview</div><button id="run-guide" class="button guide-launch" type="button"><span data-icon="play"></span> Play guided demo</button></div>
+          <h1 id="map-title">Wheelchair access at LPU</h1>
+          <p class="subtitle">Check whether the route stays step-free from one end to the other.</p><button type="button" class="quiet-button jump-to-scene" id="jump-to-scene"><span data-icon="orbit"></span> Explore the map</button></div>
+        <div class="heading-actions"><div class="prototype-tag" id="campus-span"><span></span> Campus overview</div><button id="run-guide" class="button guide-launch" type="button"><span data-icon="play"></span> Play wheelchair demo</button></div>
       </div>
       <div id="marker-banner" class="marker-banner" hidden></div>
       <div class="workspace">
         <section class="panel planner" aria-labelledby="planner-title">
-          <div class="planner-heading"><span class="section-icon" data-icon="route"></span><h2 id="planner-title">Trip planner</h2></div>
+          <div class="planner-heading"><span class="section-icon" data-icon="access"></span><h2 id="planner-title">Wheelchair route planner</h2></div>
           <form id="route-form">
             <div class="fields"><div class="input-stack">
               <label class="route-field"><i class="start-dot"></i><span>Starting point<select name="start" id="start"></select></span><span class="select-chevron" data-icon="chevron"></span></label>
               <label class="route-field"><i class="end-dot"></i><span>Destination<select name="end" id="end"></select></span><span class="select-chevron" data-icon="chevron"></span></label>
             </div><button type="button" id="swap" class="icon-button swap" title="Swap start and destination" aria-label="Swap start and destination"><span data-icon="swap"></span></button></div>
-            <button class="button full find-route" type="submit"><span data-icon="route"></span> Find mapped route</button>
-            <details class="route-options"><summary>Route options</summary><label class="switch-row"><span class="setting-icon" data-icon="slope"></span><span><strong>Avoid recorded steep slopes</strong><small>Unmeasured sections can still appear</small></span><input type="checkbox" id="gentle"><span class="switch" aria-hidden="true"></span></label></details>
+            <fieldset class="access-modes"><legend>Route evidence</legend><label><input type="radio" name="access-mode" value="preview" checked><span>Mapped preview</span></label><label><input type="radio" name="access-mode" value="checked"><span>My field checks only</span></label></fieldset>
+            <button class="button full find-route" type="submit"><span data-icon="route"></span> Find wheelchair route</button>
+            <details class="route-options"><summary>Wheelchair preferences</summary><label class="switch-row"><span class="setting-icon" data-icon="slope"></span><span><strong>Avoid recorded steep slopes</strong><small>Unmeasured sections can still appear</small></span><input type="checkbox" id="gentle" checked><span class="switch" aria-hidden="true"></span></label></details>
           </form>
           <div id="route-summary" class="route-summary"></div>
           <div class="route-presets" aria-label="Example campus routes"><button type="button" data-campus-trip="gate/library">Gate to Library</button><button type="button" data-campus-trip="gate/block56">Gate to Block 56</button><button type="button" data-campus-trip="block34/library">Block 34 to Library</button></div>
@@ -64,7 +65,7 @@
             <div class="scene-actions">
               <button id="flight-play" class="button flight-play" type="button"><span data-icon="play"></span> Fly through route</button>
               <button id="map-orbit" class="scene-hint" type="button" title="Rotate the campus view. Use arrow keys for more control." aria-label="Rotate campus view"><span data-icon="orbit"></span> Drag to orbit</button>
-              <button class="scene-hint simulation-trigger" id="simulate-block" type="button" aria-controls="simulation-result"><span data-icon="warning"></span><span id="simulate-label">Simulate closure</span></button>
+              <button class="scene-hint simulation-trigger" id="simulate-block" type="button" aria-controls="simulation-result"><span data-icon="warning"></span><span id="simulate-label">Simulate a step</span></button>
             </div>
             <div class="map-controls" aria-label="Map controls"><button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in"><span data-icon="plus"></span></button><button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out"><span data-icon="minus"></span></button><button type="button" data-zoom="reset" title="Fit map" aria-label="Fit map"><span data-icon="target"></span></button></div>
             <div class="north" aria-hidden="true"><span>N</span><b>▲</b></div>
@@ -74,7 +75,7 @@
           </div>
           <section id="guide-panel" class="guide-panel" aria-label="Guided demo controls" hidden>
             <div class="guide-copy" aria-live="polite"><p id="guide-count"></p><h3 id="guide-title"></h3><p id="guide-description"></p></div>
-            <div class="guide-action-row"><div id="guide-chapters" class="guide-chapters" aria-label="Demo chapters"><button type="button" data-guide-step="0">Campus</button><button type="button" data-guide-step="1">The trip</button><button type="button" data-guide-step="2">The detour</button></div><button type="button" class="button secondary" id="guide-toggle">Pause demo</button></div>
+            <div class="guide-action-row"><div id="guide-chapters" class="guide-chapters" aria-label="Demo chapters"><button type="button" data-guide-step="0">The ramp</button><button type="button" data-guide-step="1">The route</button><button type="button" data-guide-step="2">The detour</button></div><button type="button" class="button secondary" id="guide-toggle">Pause demo</button></div>
             <div class="guide-timer" aria-hidden="true"><i></i></div>
           </section>
           <div class="flight-controls" aria-label="Route flythrough">
@@ -90,7 +91,12 @@
       </div>
       <section class="panel simulation" id="simulation-result" aria-labelledby="simulation-title" hidden>
         <span class="section-icon warn" data-icon="warning"></span>
-        <div><h2 id="simulation-title">Simulated route disruption</h2><p id="simulation-status"></p></div>
+        <div><h2 id="simulation-title">Simulated wheelchair barrier</h2><p id="simulation-status"></p></div>
+      </section>
+      <section class="panel access-audit" id="access-audit" aria-labelledby="access-audit-title" hidden>
+        <div class="directions-heading"><span class="section-icon" data-icon="access"></span><div><h2 id="access-audit-title" tabindex="-1">Wheelchair access checks</h2><p id="access-audit-caption"></p></div></div>
+        <p class="audit-guidance">Record your own on-site observations of the full segment. Checks are saved on this device. Building entrances still need a separate check.</p>
+        <ul id="audit-segments" class="audit-segments"></ul>
       </section>
       <section class="panel directions" aria-labelledby="directions-title"><div class="directions-heading"><span class="section-icon" data-icon="list"></span><div><h2 id="directions-title">Route directions</h2><p id="directions-caption"></p></div></div><div id="directions-list"></div></section>
       <details class="panel map-sources" id="map-sources">
@@ -103,8 +109,8 @@
       <p class="footnote"><span data-icon="info"></span> Route previews follow mapped approaches. Check ramps, curbs, and gate access on campus before using a route.</p>
     </section>
     <section id="hazards-view" hidden aria-labelledby="hazards-title">
-      <div class="page-heading"><div><p class="eyebrow"><span data-icon="warning"></span> CAMPUS ACCESSIBILITY</p><h1 id="hazards-title">Campus hazards</h1><p class="subtitle">Review barriers and see how they affect step-free paths.</p></div><button class="button" data-report><span data-icon="plus"></span> Report a hazard</button></div>
-      <div id="hazard-filters" class="filter-row" aria-label="Filter hazards"><button data-filter="all" aria-pressed="true">All hazards</button><button data-filter="blocking" aria-pressed="false">Blocking</button><button data-filter="caution" aria-pressed="false">Caution</button><button data-filter="mine" aria-pressed="false">My reports</button></div>
+      <div class="page-heading"><div><p class="eyebrow"><span data-icon="warning"></span> CAMPUS ACCESSIBILITY</p><h1 id="hazards-title">Wheelchair barriers</h1><p class="subtitle">Review reports for steps, missing curb cuts, steep ramps, and obstructed paths.</p></div><button class="button" data-report><span data-icon="plus"></span> Report a barrier</button></div>
+      <div id="hazard-filters" class="filter-row" aria-label="Filter barrier reports"><button data-filter="all" aria-pressed="true">All barriers</button><button data-filter="blocking" aria-pressed="false">Blocking</button><button data-filter="caution" aria-pressed="false">Caution</button><button data-filter="mine" aria-pressed="false">My reports</button></div>
       <div id="hazards-list" class="card-grid"></div><p class="footnote"><span data-icon="info"></span> Reports added here stay in this browser. This demo does not send reports to LPU.</p>
     </section>
     <section id="saved-view" hidden aria-labelledby="saved-title">
@@ -118,10 +124,10 @@
 
   <dialog id="report-dialog" aria-labelledby="report-title">
     <form id="report-form">
-      <div class="dialog-heading"><span class="section-icon warn" data-icon="warning"></span><div><h2 id="report-title">Report a hazard</h2><p>Help identify an accessibility barrier on a path.</p></div><button type="button" class="icon-button" data-close aria-label="Close report"><span data-icon="close"></span></button></div>
+      <div class="dialog-heading"><span class="section-icon warn" data-icon="warning"></span><div><h2 id="report-title">Report a wheelchair barrier</h2><p>Describe where continuous wheelchair access breaks down.</p></div><button type="button" class="icon-button" data-close aria-label="Close report"><span data-icon="close"></span></button></div>
       <div class="dialog-fields">
         <label>Path segment<select name="segment" required></select></label>
-        <label>Hazard type<select name="type" required><option value="blocked">Blocked path</option><option value="step">Step or curb</option><option value="steep">Steep ramp</option><option value="surface">Slippery or uneven surface</option><option value="other">Other barrier</option></select></label>
+        <label>Barrier type<select name="type" required><option value="ramp-step">Ramp ends at a step</option><option value="step">Step on the path</option><option value="curb">Missing curb cut</option><option value="blocked">Blocked path or ramp</option><option value="steep">Steep ramp</option><option value="surface">Slippery or uneven surface</option><option value="clearance">Narrow path or doorway</option><option value="other">Other barrier</option></select></label>
         <label>Route impact<select name="severity" required><option value="blocking">Blocks step-free access</option><option value="caution">Passable with caution</option></select></label>
         <label><span>Notes <span class="optional">(optional)</span></span><textarea name="note" rows="2" maxlength="240" placeholder="Describe what someone will encounter"></textarea></label>
         <label><span>Photo <span class="optional">(optional)</span></span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
@@ -129,6 +135,20 @@
         <p class="field-hint">The report, photo and location stay on this device.</p><p id="report-error" class="form-error" role="alert" hidden></p>
       </div>
       <div class="dialog-actions"><button class="button secondary" type="button" data-close>Cancel</button><button class="button" id="report-submit" type="submit">Save report</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="check-dialog" aria-labelledby="check-title">
+    <form id="check-form">
+      <div class="dialog-heading"><span class="section-icon" data-icon="access"></span><div><h2 id="check-title">Record a field check</h2><p id="check-path"></p></div><button type="button" class="icon-button" data-close aria-label="Close field check"><span data-icon="close"></span></button></div>
+      <div class="dialog-fields"><p class="field-hint">Confirm each condition you observed across the whole outdoor segment.</p>
+        <label class="preference"><input type="checkbox" name="stepFree" required> No steps or raised curbs, including at ramp landings</label>
+        <label class="preference"><input type="checkbox" name="surface" required> Firm and even rolling surface</label>
+        <label class="preference"><input type="checkbox" name="clearance" required> Enough clear width and turning space for my chair</label>
+        <label class="preference"><input type="checkbox" name="slope" required> Slopes and landings are manageable with my chair</label>
+        <button class="quiet-button" type="button" id="check-report">Report a problem on this segment</button>
+        <p class="field-hint">This is your own field record for this browser. Conditions can change.</p><p class="form-error" id="check-error" role="alert" hidden></p>
+      </div><div class="dialog-actions"><button class="button secondary" id="remove-check" type="button" hidden>Remove check</button><button class="button" type="submit">Save field check</button></div>
     </form>
   </dialog>
 

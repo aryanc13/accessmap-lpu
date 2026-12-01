@@ -4,7 +4,8 @@ const Campus = (() => {
   const data = typeof CampusData==='undefined' ? require('./campus-data.js') : CampusData;
   const {nodes,segments,places}=data;
   const seeded=[];
-  const types={blocked:'Blocked path',step:'Step or curb',steep:'Steep ramp',surface:'Slippery or uneven surface',other:'Other barrier'};
+  const types={blocked:'Blocked path or ramp','ramp-step':'Ramp ends at a step',step:'Step on the path',curb:'Missing curb cut',steep:'Steep ramp',surface:'Slippery or uneven surface',clearance:'Narrow path or doorway',other:'Other barrier'};
+  const alwaysBlocking=new Set(['ramp-step','step','curb']);
   const segmentById=Object.fromEntries(segments.map(segment=>[segment.id,segment]));
   const adjacency=new Map();
   for(const edge of segments) {
@@ -41,16 +42,16 @@ const Campus = (() => {
     return null;
   }
 
-  function plan(start,end,gentle,hazards) {
+  function plan(start,end,gentle,hazards,checked=null) {
     const from=nodes[start]?.routeNode, to=nodes[end]?.routeNode;
-    const blocked=new Set(hazards.filter(h=>h.severity==='blocking').map(h=>h.segment));
+    const blocked=new Set(hazards.filter(h=>h.severity==='blocking'||alwaysBlocking.has(h.type)).map(h=>h.segment));
     const steep=new Set(hazards.filter(h=>h.type==='steep').map(h=>h.segment));
     const cautioned=new Set(hazards.filter(h=>h.severity==='caution').map(h=>h.segment));
     const slopeOkay=edge=>!gentle || ((edge.slope==null || edge.slope>=12) && !steep.has(edge.id));
-    const allowed=edge=>!edge.barrier && !blocked.has(edge.id) && slopeOkay(edge);
+    const allowed=edge=>!edge.barrier && !blocked.has(edge.id) && slopeOkay(edge) && (!checked||checked.has(edge.id));
     const nominal=shortest(from,to,edge=>!edge.barrier);
     const route=shortest(from,to,allowed);
-    const avoided=(nominal?.steps ?? []).map(step=>step.edge).filter(edge=>!allowed(edge));
+    const avoided=(nominal?.steps ?? []).map(step=>step.edge).filter(edge=>blocked.has(edge.id)||!slopeOkay(edge));
     const cautions=route?.steps.map(step=>step.edge).filter(edge=>(edge.slope!=null&&edge.slope<12)||cautioned.has(edge.id))??[];
     return {route,avoided,cautions,detour:route ? route.distance-(nominal?.distance??route.distance) : 0};
   }
@@ -69,7 +70,7 @@ const Campus = (() => {
     return points[0];
   }
 
-  return {nodes,places,segments,segmentById,seeded,types,plan,segmentPin};
+  return {nodes,places,segments,segmentById,seeded,types,alwaysBlocking,plan,segmentPin};
 })();
 
 if (typeof module !== 'undefined') module.exports = Campus;

@@ -1,6 +1,6 @@
 'use strict';
 
-const cacheName = 'accessmap-lpu-shell-v6';
+const cacheName = 'accessmap-lpu-shell-v7';
 const appFiles = ['./index.html','./styles.css','./scene.css','./atlas.css','./experience.css','./campus-data.js','./routing.js','./qr.js','./scene.js','./app.js'];
 
 self.addEventListener('install',event => {

@@ -9,6 +9,28 @@
 .planner .route-field {min-height:57px;}
 .planner form {margin-top:13px;}
 .planner .fields {margin-bottom:11px;}
+.access-modes {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;border:0;margin:0 0 9px;padding:0;min-width:0;}
+.access-modes legend {font-size:12px;color:var(--muted);font-weight:725;padding:0 0 4px;}
+.access-modes label {position:relative;display:flex;}
+.access-modes input {position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;}
+.access-modes input+span {display:grid;place-items:center;min-height:42px;width:100%;text-align:center;color:var(--muted);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:5px;font-size:12px;font-weight:700;}
+.access-modes input:checked+span {background:var(--soft);border-color:#5b877b;color:var(--ink);}
+.access-modes input:focus-visible+span {outline:2px solid var(--green);outline-offset:2px;}
+.access-count {margin-top:8px;display:grid;gap:3px;}
+.access-count strong {font-size:13px;}
+.access-count progress {height:7px;width:100%;accent-color:#279071;}
+.audit-link {padding-inline:0;margin-top:3px;min-height:38px;}
+.access-audit {margin-top:15px;padding:15px;scroll-margin-top:12px;}
+.audit-guidance {font-size:13px;color:var(--muted);margin:9px 0;}
+.audit-segments {display:grid;gap:7px;margin:0;padding:0;list-style:none;}
+.audit-segments li {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;}
+.audit-segments li>div {display:grid;min-width:0;gap:2px;}
+.audit-segments li>div span {font-size:12px;color:var(--muted);}
+.check-status {display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;text-align:right;}
+.check-status.checked {color:var(--green);}
+.check-status .icon {width:15px;height:15px;}
+#check-form .preference {align-items:flex-start;}
+#check-form .preference input {margin-top:3px;flex:0 0 19px;}
 .find-route {min-height:50px;}
 .route-options {border-bottom:1px solid var(--line);margin-top:6px;padding-bottom:1px;}
 .route-options summary {width:fit-content;color:var(--muted);font-size:13px;font-weight:650;cursor:pointer;padding:9px 0;}
@@ -132,6 +154,9 @@
   .guide-chapters {flex-wrap:wrap;gap:4px;}
   .guide-active .map-legend {padding-inline:11px;}
   .guide-active .map-stage {min-height:290px;}
+  .audit-segments li {grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;}
+  .audit-segments li>div {grid-column:1/-1;}
+  .check-status {justify-self:start;text-align:left;}
 }
 @media(prefers-reduced-motion:reduce) {
   .explorer-dialog[open],.map-stage .scene-comparison:not([hidden]) {animation:none;}

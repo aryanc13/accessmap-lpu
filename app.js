@@ -27,7 +27,7 @@ const icons = {
 const $ = selector => document.querySelector(selector);
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icons[name]}</svg>`;
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const { nodes, places, segments, segmentById, seeded, types, plan, segmentPin } = Campus;
+const { nodes, places, segments, segmentById, seeded, types, alwaysBlocking, plan, segmentPin } = Campus;
 const storeKey = 'accessmap-lpu-v1';
 const routablePlaces=places.filter(id=>nodes[id].routeNode);
 
@@ -35,11 +35,12 @@ function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storeKey));
     return {
-      reports:(saved?.reports??[]).filter(report=>segmentById[report.segment]),
+      reports:(saved?.reports??[]).filter(report=>segmentById[report.segment]).map(report=>alwaysBlocking.has(report.type)?{...report,severity:'blocking'}:report),
       routes:(saved?.routes??[]).filter(route=>nodes[route.start]?.routeNode&&nodes[route.end]?.routeNode),
-      prefs:saved?.prefs??{}
+      prefs:saved?.prefs??{},
+      checks:Object.fromEntries(Object.entries(saved?.checks??{}).filter(([id,check])=>segmentById[id]&&Number.isFinite(Date.parse(check?.date))))
     };
-  } catch { return { reports:[], routes:[], prefs:{} }; }
+  } catch { return { reports:[], routes:[], prefs:{},checks:{} }; }
 }
 
 let data = load();
@@ -49,7 +50,7 @@ function persist(next) {
   return true;
 }
 
-let trip = { start:'gate', end:'library', gentle:false };
+let trip = { start:'block34', end:'library', gentle:true, checkedOnly:false };
 let result;
 let view = 'map';
 let filter = 'all';
@@ -62,10 +63,14 @@ let serviceReady = false;
 let mapMode = '3d';
 let simulation = null;
 const allHazards = () => [...data.reports,...seeded];
-const mapHazards = () => simulation ? [...allHazards(),simulation.hazard] : allHazards();
+const planningHazards = () => guide.active ? seeded : allHazards();
+const mapHazards = () => simulation ? [...planningHazards(),simulation.hazard] : planningHazards();
 const titleOf = hazard => types[hazard.type] ?? types.other;
 const reportDialog = $('#report-dialog');
 const reportForm = $('#report-form');
+const checkDialog = $('#check-dialog');
+const checkForm = $('#check-form');
+let checkSegment = null;
 const markerDialog = $('#marker-dialog');
 const settingsDialog = $('#settings-dialog');
 const mapStage = $('#map-stage');
@@ -79,9 +84,9 @@ const flight = { track:null, key:'', progress:0, playing:false, frame:0, last:0,
 const visual = {frame:0,pose:null,reveal:null,impact:null,frozenAt:null};
 const guide = {step:0,active:false,running:false,frame:0,elapsed:0,last:0,original:null};
 const chapters = [
-  { title:'Get your bearings', detail:'The mapped campus runs 1.67 km north to south. Main Gate 1A sits on G.T. Road.', duration:4900 },
-  { title:'Follow the route to the library', detail:'The camera follows the mapped campus approach from Main Gate 1A.', duration:10200 },
-  { title:'Watch a closure change the route', detail:'A simulated closure leaves the original path visible as the detour draws in.', duration:6100 }
+  { title:'The ramp that ends at a step', detail:'One step at the bottom of a ramp can break the entire wheelchair trip. We’ll simulate that barrier near Block 34.', duration:5000 },
+  { title:'Preview the wheelchair trip', detail:'Follow a mapped route from Block 34 to the Central Library. Its ramps and landings still need field checks.', duration:8800 },
+  { title:'A step blocks the route', detail:'The simulated step breaks continuous wheelchair access. Follow the mapped alternative.', duration:7300 }
 ];
 const flightPlay = $('#flight-play');
 const flightSeek = $('#flight-seek');
@@ -132,10 +137,11 @@ function setFields() {
   $('#start').value = trip.start;
   $('#end').value = trip.end;
   $('#gentle').checked = trip.gentle;
+  $('#route-form').elements['access-mode'].value=trip.checkedOnly?'checked':'preview';
   document.querySelectorAll('[data-campus-trip]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.campusTrip===`${trip.start}/${trip.end}`)));
 }
 
-function routeKey(route) { return `${route.start}/${route.end}/${route.gentle}`; }
+function routeKey(route) { return `${route.start}/${route.end}/${Boolean(route.gentle)}/${Boolean(route.checkedOnly)}`; }
 function distanceLabel(metres) { return metres >= 1000 ? `${(metres/1000).toFixed(2)} km` : `${Math.round(metres)} m`; }
 function minuteLabel(metres) { return `${Math.max(1,Math.ceil(metres/65))} min`; }
 function statusLabel(hazard) { return hazard.severity === 'blocking' ? 'Blocking' : 'Caution'; }
@@ -162,10 +168,13 @@ function playAlert() {
 
 function refreshTrip(userAction = false) {
   if (simulation && simulation.tripKey!==routeKey(trip)) simulation = null;
-  result = plan(trip.start,trip.end,trip.gentle,mapHazards());
+  const preview=plan(trip.start,trip.end,trip.gentle,mapHazards());
+  result=trip.checkedOnly ? plan(trip.start,trip.end,trip.gentle,mapHazards(),new Set(Object.keys(data.checks))) : preview;
+  result.auditRoute=result.route??preview.route;
   setFields();
   renderSummary();
   renderDirections();
+  renderAccessAudit();
   syncFlight();
   renderSimulation();
   renderMap();
@@ -173,7 +182,7 @@ function refreshTrip(userAction = false) {
   if (userAction) {
     if (result.avoided.length || result.cautions.length) playAlert();
     if (trip.start === trip.end) announce('Choose two different locations to plan a route.');
-    else if (!result.route) announce('No matching route in the mapped network.');
+    else if (!result.route) announce(trip.checkedOnly?'No complete route using your field checks.':'No matching route in the mapped network.');
     else announce(`Route updated. ${distanceLabel(result.route.distance)}, about ${minuteLabel(result.route.distance)}. ${result.avoided.length ? 'A barrier was avoided.' : ''}`);
   }
 }
@@ -330,7 +339,7 @@ function renderSimulation() {
   $('#simulation-result').hidden=!simulation;
   $('#scene-comparison').hidden=!simulation;
   control.disabled=!simulation && !result.route?.steps.length;
-  $('#simulate-label').textContent=simulation ? 'Clear simulation' : 'Simulate closure';
+  $('#simulate-label').textContent=simulation ? 'Clear simulation' : 'Simulate a step';
   control.dataset.active=Boolean(simulation);
   if (!simulation) {
     $('#simulation-status').textContent='';
@@ -338,8 +347,8 @@ function renderSimulation() {
   }
   const previous=simulation.before.distance;
   const change=result.route ? `${distanceLabel(previous)} before · ${distanceLabel(result.route.distance)} now` : 'No alternative in the mapped network';
-  $('#simulation-status').textContent=`${segmentById[simulation.hazard.segment].name} closed. ${change}.`;
-  $('#scene-comparison').innerHTML=result.route ? `<span>Simulated detour</span><strong>${distanceLabel(previous)} <span aria-hidden="true">→</span> ${distanceLabel(result.route.distance)}</strong>` : '<strong>No mapped detour</strong>';
+  $('#simulation-status').textContent=`Simulated ramp ending at a step on ${segmentById[simulation.hazard.segment].name}. ${change}. Check the alternative on site.`;
+  $('#scene-comparison').innerHTML=result.route ? `<span>Step at ramp landing · simulation</span><strong>${distanceLabel(previous)} <span aria-hidden="true">→</span> ${distanceLabel(result.route.distance)}</strong>` : '<strong>No wheelchair detour in this mode</strong>';
 }
 
 function toggleSimulation() {
@@ -353,10 +362,11 @@ function toggleSimulation() {
   }
   if (!result.route?.steps.length) return;
   const before=result.route;
-  const affected=before.steps.map(({edge}) => ({edge,alternate:plan(trip.start,trip.end,trip.gentle,[...allHazards(),{segment:edge.id,severity:'blocking',type:'blocked'}]).route}));
+  const checked=trip.checkedOnly ? new Set(Object.keys(data.checks)) : null;
+  const affected=before.steps.map(({edge}) => ({edge,alternate:plan(trip.start,trip.end,trip.gentle,[...planningHazards(),{segment:edge.id,severity:'blocking',type:'ramp-step'}],checked).route}));
   const alternatives=affected.filter(option=>option.alternate).sort((a,b)=>b.alternate.distance-a.alternate.distance);
-  const best=alternatives[0]??affected[0];
-  const hazard={ id:'simulated-closure', segment:best.edge.id, type:'blocked', severity:'blocking', note:'Temporary simulation. The closure disappears when you clear the scenario or choose a different trip.', simulated:true };
+  const best=(guide.active&&alternatives.find(option=>option.edge.name.endsWith('Block 34'))) || alternatives[0] || affected[0];
+  const hazard={ id:'simulated-closure', segment:best.edge.id, type:'ramp-step', severity:'blocking', note:'Practice scenario from the project. This marker shows a simulated step at the end of a ramp.', simulated:true };
   const wasPlaying=flight.playing;
   const beforeKey=flight.key;
   simulation={ tripKey:routeKey(trip),before,beforeTrack:flight.track,hazard };
@@ -376,8 +386,9 @@ function toggleSimulation() {
 function renderSummary() {
   const summary = $('#route-summary');
   if (trip.start === trip.end || !result.route) {
-    const message = trip.start === trip.end ? 'Choose a different destination.' : 'No route matches these settings. Try another destination or review the path hazards.';
-    summary.innerHTML = `<div class="result-card empty"><div class="result-row"><h3>${icon('info')} ${message}</h3></div></div>`;
+    const message = trip.start === trip.end ? 'Choose a different destination.' : trip.checkedOnly ? 'No complete route using your field checks' : 'No mapped wheelchair route matches these settings';
+    const action = result.auditRoute?.steps.length ? '<button type="button" class="quiet-button audit-link" data-open-audit>Review the mapped segments</button>' : '';
+    summary.innerHTML = `<div class="result-card empty"><div class="result-row"><h3>${icon('info')} ${message}</h3></div>${action}</div>`;
     return;
   }
   const saved = data.routes.some(route => routeKey(route) === routeKey(trip));
@@ -385,7 +396,57 @@ function renderSummary() {
   if (result.avoided.length) warningParts.push(`Avoids ${result.avoided.map(edge => edge.name).join(', ')}.`);
   if (result.cautions.length) warningParts.push(`Caution on ${result.cautions.map(edge => edge.name).join(', ')}.`);
   const warning = warningParts.length ? `<p class="route-alert">${icon('warning')}<span>${escapeHTML(warningParts.join(' '))}</span></p>` : '';
-  summary.innerHTML = `<div class="result-card"><div class="result-row"><h3>${icon('route')} Mapped route preview</h3><button type="button" class="icon-button" id="save-trip" aria-pressed="${saved}" aria-label="${saved ? 'Unsave route':'Save route'}" title="${saved ? 'Unsave route':'Save route'}">${icon('bookmark')}</button></div><p class="metrics"><strong>${distanceLabel(result.route.distance)}</strong><span>·</span><span>Est. ${minuteLabel(result.route.distance)}</span>${result.detour>=1 ? `<span>· ${distanceLabel(result.detour)} detour</span>`:''}</p><p class="route-audit">Accessibility and entrance access need field checks.</p>${warning}</div>`;
+  const total=result.route.steps.length;
+  const checked=result.route.steps.filter(({edge})=>isFieldChecked(edge)).length;
+  const title=trip.checkedOnly?'Route using your checks':'Wheelchair route preview';
+  summary.innerHTML = `<div class="result-card"><div class="result-row"><h3>${icon('access')} ${title}</h3><button type="button" class="icon-button" id="save-trip" aria-pressed="${saved}" aria-label="${saved ? 'Unsave route':'Save route'}" title="${saved ? 'Unsave route':'Save route'}">${icon('bookmark')}</button></div><p class="metrics"><strong>${distanceLabel(result.route.distance)}</strong><span>·</span><span>Est. ${minuteLabel(result.route.distance)}</span>${result.detour>=1 ? `<span>· ${distanceLabel(result.detour)} detour</span>`:''}</p><div class="access-count"><strong>${checked} of ${total} field checked</strong><progress value="${checked}" max="${total}" aria-label="Field checked route segments"></progress></div><p class="route-audit">${checked===total?'Check entrance access and current conditions.':'Sections without field checks may have wheelchair barriers.'}</p><button type="button" class="quiet-button audit-link" data-open-audit>Review access checks</button>${warning}</div>`;
+}
+
+function isFieldChecked(edge) { return !guide.active && Boolean(data.checks[edge.id]); }
+
+function renderAccessAudit() {
+  const audit=$('#access-audit');
+  const steps=result.auditRoute?.steps??[];
+  audit.hidden=!steps.length||guide.active;
+  if(audit.hidden) { $('#audit-segments').replaceChildren(); return; }
+  const count=steps.filter(({edge})=>isFieldChecked(edge)).length;
+  $('#access-audit-caption').textContent=`${count} of ${steps.length} mapped segments have your field check.`;
+  const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium'});
+  $('#audit-segments').innerHTML=steps.map(({edge})=>{
+    const check=data.checks[edge.id];
+    const status=check?`Checked ${date.format(new Date(check.date))}`:'Field check needed';
+    return `<li><div><strong>${escapeHTML(edge.name)}</strong><span>Segment ${edge.shortCode} · ${distanceLabel(edge.metres)} · ${slopeLabel(edge)}</span></div><span class="check-status${check?' checked':''}">${icon(check?'check':'info')}${status}</span><button type="button" class="button secondary" data-field-check="${edge.id}" aria-label="${check?'Edit':'Record'} field check for segment ${edge.shortCode}">${check?'Edit check':'Record check'}</button></li>`;
+  }).join('');
+}
+
+function openFieldCheck(id) {
+  const edge=segmentById[id];
+  if(!edge || guide.active) return;
+  checkSegment=id;
+  checkForm.reset();
+  const recorded=Boolean(data.checks[id]);
+  for(const field of checkForm.querySelectorAll('input[type=checkbox]')) field.checked=recorded;
+  $('#check-path').textContent=`${edge.name} · Segment ${edge.shortCode}`;
+  $('#check-error').hidden=true;
+  $('#remove-check').hidden=!recorded;
+  checkDialog.showModal();
+}
+
+function saveFieldCheck(remove=false) {
+  if(!checkSegment) return;
+  const checks={...data.checks};
+  if(remove) delete checks[checkSegment];
+  else checks[checkSegment]={date:new Date().toISOString()};
+  if(!persist({...data,checks})) {
+    $('#check-error').textContent='Browser storage is unavailable. No field check was changed.';
+    $('#check-error').hidden=false;
+    return;
+  }
+  const id=checkSegment;
+  checkDialog.close();
+  refreshTrip();
+  ($(`[data-field-check="${id}"]`)??$('[data-open-audit]')??$('#start')).focus();
+  notify(remove?'Field check removed.':'Field check saved on this device.');
 }
 
 function renderDirections() {
@@ -409,7 +470,7 @@ function renderDirections() {
 
 function updateHazardCounter() {
   const count = allHazards().length;
-  $('#hazard-counter').textContent = `${count} ${count===1 ? 'hazard' : 'hazards'}`;
+  $('#hazard-counter').textContent = `${count} ${count===1 ? 'barrier' : 'barriers'}`;
 }
 
 function saveTrip() {
@@ -603,7 +664,7 @@ function renderMapMarkers(width,height,point) {
     const edge = segmentById[hazard.segment];
     if (!edge) continue;
     const [x,y] = segmentPin(edge);
-    marker(`hazard:${edge.id}`,x,y,`hazard-marker${hazard.simulated?' simulated-marker':''}`,hazard.simulated ? `Simulated closure at ${edge.name}` : `${statusLabel(hazard)} hazard at ${edge.name}`,'warning','',10,true);
+    marker(`hazard:${edge.id}`,x,y,`hazard-marker${hazard.simulated?' simulated-marker':''}`,hazard.simulated ? `Simulated step at ${edge.name}` : `${statusLabel(hazard)} barrier at ${edge.name}`,'warning','',10,true);
   }
   for (const [key,button] of markerButtons) if (!used.has(key)) { button.remove(); markerButtons.delete(key); }
 }
@@ -626,7 +687,7 @@ function showMapDetail(key, focus = true) {
     const reports = mapHazards().filter(hazard => hazard.segment===segment);
     const hazard = reports.find(report => report.severity==='blocking') ?? reports[0];
     if (!hazard) return;
-    panel.innerHTML = `${close}<strong>${segmentById[segment].name}</strong><p>${hazard.simulated ? 'Simulated closure' : `${statusLabel(hazard)} · ${titleOf(hazard)}`}</p><p>${escapeHTML(hazard.note)}</p>${hazard.simulated ? '' : `<button class="quiet-button" type="button" data-report="${segment}">${icon('plus')} Report on this path</button>`}`;
+    panel.innerHTML = `${close}<strong>${segmentById[segment].name}</strong><p>${hazard.simulated ? 'Step at ramp landing · simulation' : `${statusLabel(hazard)} · ${titleOf(hazard)}`}</p><p>${escapeHTML(hazard.note)}</p>${hazard.simulated ? '' : `<button class="quiet-button" type="button" data-report="${segment}">${icon('plus')} Report on this path</button>`}`;
   } else {
     const place=nodes[key];
     if (!place?.place) return;
@@ -665,7 +726,7 @@ function renderHazards() {
 }
 
 function renderSaved() {
-  $('#saved-list').innerHTML = data.routes.map(route => `<article class="panel list-card"><span class="section-icon">${icon('bookmark')}</span><h2>${nodes[route.start].name} to ${nodes[route.end].name}</h2><p>${route.gentle ? 'Avoid steep ramps' : 'Allow steep ramps with caution'}</p><div class="card-actions"><button type="button" class="button" data-open-trip="${routeKey(route)}">Open route</button><button type="button" class="quiet-button" data-remove-trip="${routeKey(route)}">Remove</button></div></article>`).join('') || '<div class="panel empty-state">Use the bookmark beside a planned route to save it here.</div>';
+  $('#saved-list').innerHTML = data.routes.map(route => `<article class="panel list-card"><span class="section-icon">${icon('bookmark')}</span><h2>${nodes[route.start].name} to ${nodes[route.end].name}</h2><p>${route.checkedOnly?'My field checks only':'Mapped preview'} · ${route.gentle ? 'Avoid recorded steep slopes' : 'Show recorded steep slopes'}</p><div class="card-actions"><button type="button" class="button" data-open-trip="${routeKey(route)}">Open route</button><button type="button" class="quiet-button" data-remove-trip="${routeKey(route)}">Remove</button></div></article>`).join('') || '<div class="panel empty-state">Use the bookmark beside a planned route to save it here.</div>';
 }
 
 function selectView(next, focus = false) {
@@ -724,7 +785,7 @@ function readHash(focus = false) {
 }
 
 function markerUrl(code) {
-  const url = location.protocol === 'file:' ? new URL('https://accessmap-lpu-campus.jokeyotter258.chatgpt.site/') : new URL(location.href);
+  const url = location.protocol === 'file:' ? new URL('https://aryanc13.github.io/accessmap-lpu/') : new URL(location.href);
   url.hash = `m=${code}`;
   return url.href;
 }
@@ -746,6 +807,7 @@ function openReport(segment = '') {
   if (flight.playing) { pauseFlight(); renderFlightControls(); }
   reportSession++;
   reportForm.reset();
+  updateReportImpact();
   reportForm.elements.segment.value = segmentById[segment] ? segment : '';
   reportPosition = null;
   $('#report-error').hidden = true;
@@ -755,6 +817,13 @@ function openReport(segment = '') {
   reportDialog.showModal();
   reportForm.elements.segment.focus();
 }
+
+function updateReportImpact() {
+  const {type,severity}=reportForm.elements;
+  severity.disabled=alwaysBlocking.has(type.value);
+  if(severity.disabled) severity.value='blocking';
+}
+reportForm.elements.type.addEventListener('change',updateReportImpact);
 
 async function preparePhoto(file) {
   if (!file?.size) return null;
@@ -780,7 +849,7 @@ function updateConnection() {
 $('#route-form').addEventListener('submit',event => {
   event.preventDefault();
   const wasPlanned=flight.key;
-  trip = { start:$('#start').value, end:$('#end').value, gentle:$('#gentle').checked };
+  trip = { start:$('#start').value, end:$('#end').value, gentle:$('#gentle').checked, checkedOnly:event.currentTarget.elements['access-mode'].value==='checked' };
   if (markerSource!==trip.start) { markerSource = null; renderMarkerBanner(); }
   clearMapDetail();
   refreshTrip(true);
@@ -793,6 +862,16 @@ $('#swap').addEventListener('click', () => {
 $('#start').addEventListener('change', () => $('#route-form').requestSubmit());
 $('#end').addEventListener('change', () => $('#route-form').requestSubmit());
 $('#gentle').addEventListener('change', () => $('#route-form').requestSubmit());
+$('#route-form').addEventListener('change',event=>{
+  if(event.target.name==='access-mode') event.currentTarget.requestSubmit();
+});
+checkForm.addEventListener('submit',event=>{event.preventDefault();saveFieldCheck();});
+$('#remove-check').addEventListener('click',()=>saveFieldCheck(true));
+$('#check-report').addEventListener('click',()=>{
+  const id=checkSegment;
+  checkDialog.close();
+  openReport(id);
+});
 $('#route-summary').addEventListener('click', event => { if (event.target.closest('#save-trip')) saveTrip(); });
 
 function rotateScene(yaw,pitch=0) {
@@ -934,6 +1013,7 @@ function enterChapter(step) {
   resumeVisual();
   visual.impact=null;
   const chapter=chapters[step];
+  const localCamera={...CampusScene.home,x:(nodes.block34.x+nodes.library.x)/2,y:(nodes.block34.y+nodes.library.y)/2,pitch:1.02,distance:CampusScene.home.distance*.32};
   $('#guide-count').textContent=`Chapter ${step+1} of ${chapters.length}`;
   $('#guide-title').textContent=chapter.title;
   $('#guide-description').textContent=chapter.detail;
@@ -946,21 +1026,21 @@ function enterChapter(step) {
   flight.manualCamera=true;
   if(step===0) {
     Object.assign(camera,CampusScene.home,{yaw:.18,pitch:1.16,distance:CampusScene.home.distance*1.45});
-    moveCamera(CampusScene.home,3750);
+    moveCamera(localCamera,3950);
     revealRoute();
   } else if(step===1) {
     flight.duration=8500;
-    moveCamera(CampusScene.home,720);
+    moveCamera(localCamera,620);
     if(reducedMotion.matches) seekFlight(.56);
     else startFlight();
   } else {
     if(simulation) { simulation=null; refreshTrip(); }
     if(currentPose) Object.assign(camera,currentPose);
-    moveCamera({...CampusScene.home,yaw:.89,pitch:.92},1550);
+    moveCamera({...localCamera,yaw:.89,pitch:1.0,distance:localCamera.distance*1.17},1450);
     toggleSimulation();
     flight.manualCamera=true;
     const previous=distanceLabel(simulation?.before.distance??0);
-    const detail=result.route ? `The preview grows from ${previous} to ${distanceLabel(result.route.distance)}. The dashed line records the original path.` : 'The closure interrupts the mapped approach. The original path remains visible.';
+    const detail=result.route ? `The step changes the mapped trip from ${previous} to ${distanceLabel(result.route.distance)}. The detour still needs wheelchair field checks.` : 'The simulated step breaks continuous access. The original path remains visible.';
     $('#guide-description').textContent=detail;
   }
   renderFlightControls(); updateGuideControls(); renderMap();
@@ -978,7 +1058,7 @@ $('#run-guide').addEventListener('click',()=>{
   guide.original={trip:{...trip},mode:mapMode,simulation,progress:flight.progress,follow:flight.follow,manual:flight.manualCamera,camera:{...camera},zoom:{...zoom},markerSource};
   guide.active=true;
   pauseFlight();
-  trip={start:'gate',end:'library',gentle:false};
+  trip={start:'block34',end:'library',gentle:true,checkedOnly:false};
   markerSource=null; simulation=null;
   renderMarkerBanner(); clearMapDetail();
   flight.follow=true;
@@ -1134,7 +1214,8 @@ reportForm.addEventListener('submit', async event => {
   try {
     const photo = await preparePhoto(form.get('photo'));
     if (session!==reportSession || !reportDialog.open) return;
-    const report = { id:window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`, segment:form.get('segment'), type:form.get('type'), severity:form.get('severity'), note:form.get('note').trim(), created:new Date().toISOString(), photo, location:reportPosition };
+    const type=form.get('type');
+    const report = { id:window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`, segment:form.get('segment'), type, severity:alwaysBlocking.has(type)?'blocking':form.get('severity'), note:form.get('note').trim(), created:new Date().toISOString(), photo, location:reportPosition };
     if (!segmentById[report.segment]) throw new Error('Select a path segment.');
     if (!persist({...data,reports:[report,...data.reports]})) throw new Error('Browser storage is full or unavailable. Try saving without the photo.');
     reportDialog.close();
@@ -1154,6 +1235,11 @@ document.addEventListener('click', event => {
   if (!control) return;
   const bits = control.dataset;
   if (Object.hasOwn(bits,'report')) openReport(bits.report);
+  if (bits.fieldCheck) openFieldCheck(bits.fieldCheck);
+  if (Object.hasOwn(bits,'openAudit')) {
+    $('#access-audit').scrollIntoView({block:'start'});
+    $('#access-audit-title').focus({preventScroll:true});
+  }
   if (Object.hasOwn(bits,'close')) control.closest('dialog').close();
   if (Object.hasOwn(bits,'detailClose')) clearMapDetail(true);
   if (control.id==='dismiss-marker') { markerSource = null; renderMarkerBanner(); $('#start').focus(); }
